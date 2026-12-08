@@ -65,7 +65,7 @@ pipeline {
                     docker run -d \
                         --name server01 \
                         --restart unless-stopped \
-                        -p 80:80 \
+                        -p 85:80 \
                         $DOCKER_IMAGE:$BUILD_NUMBER
                 '''
             }
