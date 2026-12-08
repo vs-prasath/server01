@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -31,8 +30,8 @@ pipeline {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
+                        usernameVariable: 'prasathvs07',
+                        passwordVariable: 'Prasath@230881'
                     )
                 ]) {
                     sh '''
