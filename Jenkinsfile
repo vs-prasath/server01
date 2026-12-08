@@ -1,9 +1,14 @@
+
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+    }
+
     environment {
-        DOCKER_IMAGE = 'Dockerhub01/server01'
-        SERVER_IP = '15.207.223.116'
+        DOCKER_IMAGE = 'prasathvs07/server01'
+        SERVER_IP = '13.235.81.164'
         SERVER_USER = 'ubuntu'
     }
 
@@ -30,13 +35,13 @@ pipeline {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'prasathvs07',
-                        passwordVariable: 'Prasath@230881'
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
                     )
                 ]) {
                     sh '''
-                        echo "$DOCKER_PASS" | docker login \
-                        -u "$DOCKER_USER" --password-stdin
+                        printf '%s' "$DOCKER_PASS" | docker login \
+                            -u "$DOCKER_USER" --password-stdin
                     '''
                 }
             }
@@ -56,17 +61,18 @@ pipeline {
             steps {
                 sshagent(credentials: ['deploy-server-ssh']) {
                     sh '''
-                        ssh $SERVER_USER@$SERVER_IP "
-                            docker pull $DOCKER_IMAGE:$BUILD_NUMBER
+                        ssh -o StrictHostKeyChecking=accept-new \
+                            $SERVER_USER@$SERVER_IP "
+                                docker pull $DOCKER_IMAGE:$BUILD_NUMBER
 
-                            docker rm -f server01 || true
+                                docker rm -f server01 || true
 
-                            docker run -d \
-                                --name server01 \
-                                --restart unless-stopped \
-                                -p 80:80 \
-                                $DOCKER_IMAGE:$BUILD_NUMBER
-                        "
+                                docker run -d \
+                                    --name server01 \
+                                    --restart unless-stopped \
+                                    -p 80:80 \
+                                    $DOCKER_IMAGE:$BUILD_NUMBER
+                            "
                     '''
                 }
             }
@@ -80,6 +86,10 @@ pipeline {
 
         failure {
             echo 'CI/CD Pipeline failed. Check console output.'
+        }
+
+        always {
+            echo 'Pipeline execution completed.'
         }
     }
 }
