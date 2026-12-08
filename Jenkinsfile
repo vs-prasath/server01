@@ -8,8 +8,6 @@ pipeline {
 
     environment {
         DOCKER_IMAGE = 'prasathvs07/server01'
-        SERVER_IP = '13.235.81.164'
-        SERVER_USER = 'ubuntu'
     }
 
     stages {
@@ -57,31 +55,26 @@ pipeline {
             }
         }
 
-        stage('Deploy to Server 2') {
+        stage('Deploy on Same Server') {
             steps {
-                sshagent(credentials: ['deploy-server-ssh']) {
-                    sh '''
-                        ssh -o StrictHostKeyChecking=accept-new \
-                            $SERVER_USER@$SERVER_IP "
-                                docker pull $DOCKER_IMAGE:$BUILD_NUMBER
+                sh '''
+                    docker pull $DOCKER_IMAGE:$BUILD_NUMBER
 
-                                docker rm -f server01 || true
+                    docker rm -f server01 || true
 
-                                docker run -d \
-                                    --name server01 \
-                                    --restart unless-stopped \
-                                    -p 80:80 \
-                                    $DOCKER_IMAGE:$BUILD_NUMBER
-                            "
-                    '''
-                }
+                    docker run -d \
+                        --name server01 \
+                        --restart unless-stopped \
+                        -p 80:80 \
+                        $DOCKER_IMAGE:$BUILD_NUMBER
+                '''
             }
         }
     }
 
     post {
         success {
-            echo 'Application deployed successfully!'
+            echo 'Application deployed successfully on the same EC2 server!'
         }
 
         failure {
