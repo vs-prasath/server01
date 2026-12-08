@@ -3,8 +3,8 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'YOUR_DOCKERHUB_USERNAME/server01'
-        SERVER_IP = 'YOUR_SERVER2_PUBLIC_IP'
+        DOCKER_IMAGE = 'Dockerhub01/server01'
+        SERVER_IP = '15.207.223.116'
         SERVER_USER = 'ubuntu'
     }
 
@@ -12,7 +12,7 @@ pipeline {
 
         stage('Checkout Code') {
             steps {
-                git branch: 'main',
+                git branch: 'master',
                     url: 'https://github.com/vs-prasath/server01.git'
             }
         }
