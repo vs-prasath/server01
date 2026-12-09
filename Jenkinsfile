@@ -33,14 +33,17 @@ pipeline {
             }
         }
 
-        // Stage 3: Test SSH connection to Server 2
-        stage('Test Server 2 SSH') {
+        // Stage 3: Test SSH key and connection
+        stage('Test SSH Key') {
             steps {
                 sshagent(credentials: ['server2-ssh']) {
                     sh '''
+                        echo "Checking Jenkins SSH key..."
+                        ssh-add -l
+
+                        echo "Connecting to Server 2..."
                         ssh -o StrictHostKeyChecking=accept-new \
-                            $SERVER_USER@$SERVER_IP \
-                            "hostname"
+                            $SERVER_USER@$SERVER_IP hostname
                     '''
                 }
             }
