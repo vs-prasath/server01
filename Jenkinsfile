@@ -7,20 +7,31 @@ pipeline {
     }
 
     environment {
-        INSTANCE2 = '15.252.99.42'
+        SERVER_USER = 'ubuntu'
+        SERVER_IP = '172.31.0.198'
         DEPLOY_PATH = '/var/www/html'
     }
 
     stages {
 
-        stage('Checkout Code') {
+        stage('Git Checkout') {
             steps {
                 git branch: 'master',
                     url: 'https://github.com/vs-prasath/server01.git'
             }
         }
 
-        stage('Deploy to EC2 Instance 2') {
+        stage('Prepare Website Files') {
+            steps {
+                sh '''
+                    tar --exclude=.git \
+                        --exclude=Jenkinsfile \
+                        -czf website.tar.gz .
+                '''
+            }
+        }
+
+        stage('Transfer Files to Server02') {
             steps {
                 withCredentials([
                     file(credentialsId: 'server02-ssh-key',
@@ -31,19 +42,32 @@ pipeline {
 
                         ssh -i "$SSH_KEY" \
                             -o StrictHostKeyChecking=accept-new \
-                            $INSTANCE2 \
-                            "sudo mkdir -p $DEPLOY_PATH &&
-                             sudo chown ubuntu:ubuntu $DEPLOY_PATH"
+                            $SERVER_USER@$SERVER_IP \
+                            "mkdir -p /tmp/website"
 
                         scp -i "$SSH_KEY" \
                             -o StrictHostKeyChecking=accept-new \
-                            -r index.html \
-                            $INSTANCE2:/tmp/index.html
+                            website.tar.gz \
+                            $SERVER_USER@$SERVER_IP:/tmp/website/
+                    '''
+                }
+            }
+        }
 
+        stage('Deploy Website to Nginx') {
+            steps {
+                withCredentials([
+                    file(credentialsId: 'server02-ssh-key',
+                         variable: 'SSH_KEY')
+                ]) {
+                    sh '''
                         ssh -i "$SSH_KEY" \
-                            $INSTANCE2 \
-                            "sudo cp /tmp/index.html $DEPLOY_PATH/index.html &&
-                             sudo systemctl reload nginx"
+                            $SERVER_USER@$SERVER_IP \
+                            "sudo mkdir -p $DEPLOY_PATH &&
+                             sudo tar -xzf /tmp/website/website.tar.gz \
+                             -C $DEPLOY_PATH &&
+                             sudo systemctl reload nginx &&
+                             rm -rf /tmp/website"
                     '''
                 }
             }
@@ -52,11 +76,11 @@ pipeline {
 
     post {
         success {
-            echo 'Application successfully deployed on EC2 Instance 2!'
+            echo 'Website deployed successfully on Server02!'
         }
 
         failure {
-            echo 'Deployment failed. Check console output.'
+            echo 'Website deployment failed! Check Console Output.'
         }
 
         always {
