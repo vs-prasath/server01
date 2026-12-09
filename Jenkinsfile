@@ -33,23 +33,24 @@ pipeline {
             }
         }
 
-        // Stage 3: Test SSH key and connection
+        // Stage 3: Test SSH connection
         stage('Test SSH Key') {
             steps {
                 sshagent(credentials: ['server2-ssh']) {
                     sh '''
-                        echo "Checking Jenkins SSH key..."
+                        echo "Checking SSH private key..."
                         ssh-add -l
 
                         echo "Connecting to Server 2..."
                         ssh -o StrictHostKeyChecking=accept-new \
+                            -o BatchMode=yes \
                             $SERVER_USER@$SERVER_IP hostname
                     '''
                 }
             }
         }
 
-        // Stage 4: Transfer files to Server 2
+        // Stage 4: Transfer website files
         stage('Transfer Files to Server02') {
             steps {
                 sshagent(credentials: ['server2-ssh']) {
@@ -66,7 +67,7 @@ pipeline {
             }
         }
 
-        // Stage 5: Deploy website on Nginx
+        // Stage 5: Deploy website to Nginx
         stage('Deploy Website to Nginx') {
             steps {
                 sshagent(credentials: ['server2-ssh']) {
