@@ -14,6 +14,7 @@ pipeline {
 
     stages {
 
+        // Stage 1: Get source code from GitHub
         stage('Git Checkout') {
             steps {
                 git branch: 'master',
@@ -21,6 +22,7 @@ pipeline {
             }
         }
 
+        // Stage 2: Prepare website files
         stage('Prepare Website Files') {
             steps {
                 sh '''
@@ -31,22 +33,29 @@ pipeline {
             }
         }
 
+        // Stage 3: Test SSH connection to Server 2
+        stage('Test Server 2 SSH') {
+            steps {
+                sshagent(credentials: ['server2-ssh']) {
+                    sh '''
+                        ssh -o StrictHostKeyChecking=accept-new \
+                            $SERVER_USER@$SERVER_IP \
+                            "hostname"
+                    '''
+                }
+            }
+        }
+
+        // Stage 4: Transfer files to Server 2
         stage('Transfer Files to Server02') {
             steps {
-                withCredentials([
-                    file(credentialsId: 'server02-ssh-key',
-                         variable: 'SSH_KEY')
-                ]) {
+                sshagent(credentials: ['server2-ssh']) {
                     sh '''
-                        chmod 600 "$SSH_KEY"
-
-                        ssh -i "$SSH_KEY" \
-                            -o StrictHostKeyChecking=accept-new \
+                        ssh -o StrictHostKeyChecking=accept-new \
                             $SERVER_USER@$SERVER_IP \
                             "mkdir -p /tmp/website"
 
-                        scp -i "$SSH_KEY" \
-                            -o StrictHostKeyChecking=accept-new \
+                        scp -o StrictHostKeyChecking=accept-new \
                             /tmp/website-${BUILD_NUMBER}.tar.gz \
                             $SERVER_USER@$SERVER_IP:/tmp/website/
                     '''
@@ -54,20 +63,18 @@ pipeline {
             }
         }
 
+        // Stage 5: Deploy website on Nginx
         stage('Deploy Website to Nginx') {
             steps {
-                withCredentials([
-                    file(credentialsId: 'server02-ssh-key',
-                         variable: 'SSH_KEY')
-                ]) {
+                sshagent(credentials: ['server2-ssh']) {
                     sh '''
-                        ssh -i "$SSH_KEY" \
-                            -o StrictHostKeyChecking=accept-new \
+                        ssh -o StrictHostKeyChecking=accept-new \
                             $SERVER_USER@$SERVER_IP \
                             "
                             sudo mkdir -p $DEPLOY_PATH &&
                             sudo find $DEPLOY_PATH -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
                             sudo tar -xzf /tmp/website/website-${BUILD_NUMBER}.tar.gz -C $DEPLOY_PATH &&
+                            sudo nginx -t &&
                             sudo systemctl reload nginx &&
                             rm -rf /tmp/website
                             "
