@@ -20,18 +20,6 @@ pipeline {
             }
         }
 
-        stage('Install Dependencies') {
-            steps {
-                sh 'npm install'
-            }
-        }
-
-        stage('Build Application') {
-            steps {
-                sh 'npm run build'
-            }
-        }
-
         stage('Deploy to EC2 Instance 2') {
             steps {
                 withCredentials([
@@ -49,13 +37,13 @@ pipeline {
 
                         scp -i "$SSH_KEY" \
                             -o StrictHostKeyChecking=accept-new \
-                            -r dist/. \
-                            $INSTANCE2:$DEPLOY_PATH/
+                            -r index.html \
+                            $INSTANCE2:/tmp/index.html
 
                         ssh -i "$SSH_KEY" \
-                            -o StrictHostKeyChecking=accept-new \
                             $INSTANCE2 \
-                            "sudo systemctl reload nginx"
+                            "sudo cp /tmp/index.html $DEPLOY_PATH/index.html &&
+                             sudo systemctl reload nginx"
                     '''
                 }
             }
@@ -68,7 +56,7 @@ pipeline {
         }
 
         failure {
-            echo 'CI/CD Pipeline failed. Check console output.'
+            echo 'Deployment failed. Check console output.'
         }
 
         always {
