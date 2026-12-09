@@ -7,7 +7,8 @@ pipeline {
     }
 
     environment {
-        DOCKER_IMAGE = 'prasathvs07/server01'
+        INSTANCE2 = '15.252.99.42'
+        DEPLOY_PATH = '/var/www/html'
     }
 
     stages {
@@ -19,62 +20,51 @@ pipeline {
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Install Dependencies') {
             steps {
-                sh '''
-                    docker build -t $DOCKER_IMAGE:$BUILD_NUMBER .
-                    docker tag $DOCKER_IMAGE:$BUILD_NUMBER $DOCKER_IMAGE:latest
-                '''
+                sh 'npm install'
             }
         }
 
-        stage('Login to Docker Hub') {
+        stage('Build Application') {
+            steps {
+                sh 'npm run build'
+            }
+        }
+
+        stage('Deploy to EC2 Instance 2') {
             steps {
                 withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'DOCKER_USER',
-                        passwordVariable: 'DOCKER_PASS'
-                    )
+                    file(credentialsId: 'server02-ssh-key',
+                         variable: 'SSH_KEY')
                 ]) {
                     sh '''
-                        printf '%s' "$DOCKER_PASS" | docker login \
-                            -u "$DOCKER_USER" --password-stdin
+                        chmod 600 "$SSH_KEY"
+
+                        ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=accept-new \
+                            $INSTANCE2 \
+                            "sudo mkdir -p $DEPLOY_PATH &&
+                             sudo chown ubuntu:ubuntu $DEPLOY_PATH"
+
+                        scp -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=accept-new \
+                            -r dist/. \
+                            $INSTANCE2:$DEPLOY_PATH/
+
+                        ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=accept-new \
+                            $INSTANCE2 \
+                            "sudo systemctl reload nginx"
                     '''
                 }
-            }
-        }
-
-        stage('Push Docker Image') {
-            steps {
-                sh '''
-                    docker push $DOCKER_IMAGE:$BUILD_NUMBER
-                    docker push $DOCKER_IMAGE:latest
-                    docker logout
-                '''
-            }
-        }
-
-        stage('Deploy on Same Server') {
-            steps {
-                sh '''
-                    docker pull $DOCKER_IMAGE:$BUILD_NUMBER
-
-                    docker rm -f server01 || true
-
-                    docker run -d \
-                        --name server01 \
-                        --restart unless-stopped \
-                        -p 85:80 \
-                        $DOCKER_IMAGE:$BUILD_NUMBER
-                '''
             }
         }
     }
 
     post {
         success {
-            echo 'Application deployed successfully on the same EC2 server!'
+            echo 'Application successfully deployed on EC2 Instance 2!'
         }
 
         failure {
