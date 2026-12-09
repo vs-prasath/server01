@@ -26,7 +26,7 @@ pipeline {
                 sh '''
                     tar --exclude=.git \
                         --exclude=Jenkinsfile \
-                        -czf website.tar.gz .
+                        -czf /tmp/website-${BUILD_NUMBER}.tar.gz .
                 '''
             }
         }
@@ -47,7 +47,7 @@ pipeline {
 
                         scp -i "$SSH_KEY" \
                             -o StrictHostKeyChecking=accept-new \
-                            website.tar.gz \
+                            /tmp/website-${BUILD_NUMBER}.tar.gz \
                             $SERVER_USER@$SERVER_IP:/tmp/website/
                     '''
                 }
@@ -62,12 +62,15 @@ pipeline {
                 ]) {
                     sh '''
                         ssh -i "$SSH_KEY" \
+                            -o StrictHostKeyChecking=accept-new \
                             $SERVER_USER@$SERVER_IP \
-                            "sudo mkdir -p $DEPLOY_PATH &&
-                             sudo tar -xzf /tmp/website/website.tar.gz \
-                             -C $DEPLOY_PATH &&
-                             sudo systemctl reload nginx &&
-                             rm -rf /tmp/website"
+                            "
+                            sudo mkdir -p $DEPLOY_PATH &&
+                            sudo find $DEPLOY_PATH -mindepth 1 -maxdepth 1 -exec rm -rf {} + &&
+                            sudo tar -xzf /tmp/website/website-${BUILD_NUMBER}.tar.gz -C $DEPLOY_PATH &&
+                            sudo systemctl reload nginx &&
+                            rm -rf /tmp/website
+                            "
                     '''
                 }
             }
